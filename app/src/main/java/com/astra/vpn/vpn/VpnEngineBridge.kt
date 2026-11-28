@@ -9,6 +9,7 @@ import kittoku.osc.AstraStatusHolder
 import kittoku.osc.preference.OscPrefKey
 import kittoku.osc.preference.accessor.setBooleanPrefValue
 import kittoku.osc.preference.accessor.setIntPrefValue
+import kittoku.osc.preference.accessor.setSetPrefValue
 import kittoku.osc.preference.accessor.setStringPrefValue
 import kittoku.osc.service.SstpVpnService
 
@@ -41,6 +42,11 @@ class SstpEngine(private val context: Context) {
 
         val ipv6 = context.getSharedPreferences("astra_prefs", Context.MODE_PRIVATE).getBoolean("ipv6_enabled", false)
         setBooleanPrefValue(ipv6, OscPrefKey.PPP_IPv6_ENABLED, prefs)
+
+        val split = SplitTunnel.activePackages(context)
+        setBooleanPrefValue(split.isNotEmpty(), OscPrefKey.ROUTE_DO_ENABLE_APP_BASED_RULE, prefs)
+        setStringPrefValue(kittoku.osc.LIST_TYPE_ALLOWED, OscPrefKey.ROUTE_APP_LIST_TYPE, prefs)
+        setSetPrefValue(split, OscPrefKey.ROUTE_SELECTED_APPS, prefs)
 
         AstraStatusHolder.set(AstraStatus.Connecting)
         val intent = Intent(context, SstpVpnService::class.java).setAction("kittoku.osc.connect")

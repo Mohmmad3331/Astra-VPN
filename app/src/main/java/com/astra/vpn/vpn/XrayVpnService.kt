@@ -93,8 +93,14 @@ class XrayVpnService : VpnService() {
                     .addRoute("::", 0)
                     .addDnsServer("2001:4860:4860::8888")
             }
-            // The core's own sockets must not loop back into the tunnel.
-            builder.addDisallowedApplication(packageName)
+            val split = SplitTunnel.activePackages(this)
+            if (split.isNotEmpty()) {
+                // Split tunneling: only the chosen apps use the VPN (this app stays outside).
+                split.forEach { try { builder.addAllowedApplication(it) } catch (_: Exception) {} }
+            } else {
+                // The core's own sockets must not loop back into the tunnel.
+                builder.addDisallowedApplication(packageName)
+            }
             val iface = builder.establish() ?: error("مجوز VPN داده نشده")
             tun = iface
 

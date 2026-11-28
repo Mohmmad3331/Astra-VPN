@@ -37,6 +37,7 @@ fun SettingsScreen(
     splitTunnelOnlySelected: Boolean,
     onSplitTunnelToggle: (Boolean) -> Unit,
     onManageApps: () -> Unit,
+    splitAppCount: Int = 0,
     ipv6Enabled: Boolean = false,
     onIpv6Change: (Boolean) -> Unit = {},
     onBack: (() -> Unit)? = null
@@ -114,7 +115,7 @@ fun SettingsScreen(
                     Column(Modifier.weight(1f)) {
                         Text("انتخاب برنامه‌ها", color = AstraTextPrimary, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "مثلاً فقط یوتیوب، اینستاگرام و اپ‌های هوش مصنوعی",
+                            if (splitAppCount > 0) "$splitAppCount برنامه انتخاب شده" else "مثلاً فقط یوتیوب، اینستاگرام و اپ‌های هوش مصنوعی",
                             color = AstraTextSecondary,
                             style = MaterialTheme.typography.bodyMedium
                         )

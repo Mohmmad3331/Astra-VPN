@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.astra.vpn.data.VpnGateRepository
 import com.astra.vpn.data.VpnServer
 import kittoku.osc.AstraStatus
+import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -120,6 +121,54 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
         prefs.edit().putBoolean("ipv6_enabled", value).apply()
     }
 
+    private val appCtx = application.applicationContext
+    private val _splitEnabled = MutableStateFlow(SplitTunnel.isEnabled(appCtx))
+    val splitEnabled: StateFlow<Boolean> = _splitEnabled
+    private val _splitApps = MutableStateFlow(SplitTunnel.apps(appCtx))
+    val splitApps: StateFlow<Set<String>> = _splitApps
+    private val _installedApps = MutableStateFlow<List<com.astra.vpn.ui.screens.AppItem>>(emptyList())
+    val installedApps: StateFlow<List<com.astra.vpn.ui.screens.AppItem>> = _installedApps
+    private val _appsLoading = MutableStateFlow(false)
+    val appsLoading: StateFlow<Boolean> = _appsLoading
+
+    fun setSplitEnabled(v: Boolean) {
+        _splitEnabled.value = v
+        SplitTunnel.setEnabled(appCtx, v)
+    }
+
+    fun toggleSplitApp(pkg: String) {
+        val next = _splitApps.value.let { if (pkg in it) it - pkg else it + pkg }
+        _splitApps.value = next
+        SplitTunnel.setApps(appCtx, next)
+    }
+
+    fun loadInstalledApps() {
+        if (_installedApps.value.isNotEmpty() || _appsLoading.value) return
+        viewModelScope.launch {
+            _appsLoading.value = true
+            _installedApps.value = withContext(Dispatchers.IO) {
+                val pm = appCtx.packageManager
+                val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                pm.queryIntentActivities(launcher, 0)
+                    .filter { it.activityInfo.packageName != appCtx.packageName }
+                    .distinctBy { it.activityInfo.packageName }
+                    .map {
+                        com.astra.vpn.ui.screens.AppItem(
+                            it.activityInfo.packageName,
+                            it.loadLabel(pm).toString(),
+                            try {
+                                androidx.core.graphics.drawable.toBitmap(it.loadIcon(pm), 96, 96).asImageBitmap()
+                            } catch (e: Throwable) {
+                                null
+                            }
+                        )
+                    }
+                    .sortedBy { it.label.lowercase() }
+            }
+            _appsLoading.value = false
+        }
+    }
+
     private val _autoSelect = MutableStateFlow(prefs.getBoolean("auto_select", true))
     val autoSelect: StateFlow<Boolean> = _autoSelect
 
@@ -223,7 +272,8 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
                     false
                 }
                 var working = ok
-                if (ok) {
+                if (ok && SplitTunnel.activePackages(appCtx).isEmpty()) {
+                    // (With split tunneling this app is outside the tunnel, so the check would be meaningless.)
                     _attemptInfo.value = "بررسی اینترنت · ${server.countryLong}"
                     working = internetWorks()
                 }

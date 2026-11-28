@@ -72,7 +72,12 @@ private fun AstraNavHost(
     var mirrorDraft by remember(savedMirror) { mutableStateOf(savedMirror) }
     val permissionRequest by viewModel.permissionRequest.collectAsState()
 
-    var splitTunnelOnlySelected by remember { mutableStateOf(false) }
+    val splitTunnelOnlySelected by viewModel.splitEnabled.collectAsState()
+    val splitApps by viewModel.splitApps.collectAsState()
+    val installedApps by viewModel.installedApps.collectAsState()
+    val appsLoading by viewModel.appsLoading.collectAsState()
+    var showAppPicker by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = showAppPicker) { showAppPicker = false }
 
     LaunchedEffect(permissionRequest) {
         permissionRequest?.let { intent ->
@@ -127,7 +132,15 @@ private fun AstraNavHost(
                         currentTab = AstraTab.HOME
                     }
                 )
-                AstraTab.SETTINGS -> SettingsScreen(
+                AstraTab.SETTINGS -> if (showAppPicker) {
+                    com.astra.vpn.ui.screens.AppPickerScreen(
+                        apps = installedApps,
+                        selected = splitApps,
+                        loading = appsLoading,
+                        onToggle = { viewModel.toggleSplitApp(it) },
+                        onBack = { showAppPicker = false }
+                    )
+                } else SettingsScreen(
                     mirrorHost = mirrorDraft,
                     onMirrorHostChange = { mirrorDraft = it },
                     onApplyMirror = {
@@ -136,8 +149,12 @@ private fun AstraNavHost(
                         currentTab = AstraTab.SERVERS
                     },
                     splitTunnelOnlySelected = splitTunnelOnlySelected,
-                    onSplitTunnelToggle = { splitTunnelOnlySelected = it },
-                    onManageApps = { /* TODO: app picker */ },
+                    onSplitTunnelToggle = { viewModel.setSplitEnabled(it) },
+                    splitAppCount = splitApps.size,
+                    onManageApps = {
+                        viewModel.loadInstalledApps()
+                        showAppPicker = true
+                    },
                     ipv6Enabled = ipv6Enabled,
                     onIpv6Change = { viewModel.setIpv6Enabled(it) },
                     onBack = { currentTab = AstraTab.HOME }
