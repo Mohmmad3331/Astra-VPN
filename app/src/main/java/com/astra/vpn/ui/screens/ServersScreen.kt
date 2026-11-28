@@ -50,18 +50,7 @@ fun ServersScreen(
     val isV2 = section == 1
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("سرورها", Icons.Filled.Public) {
-            val busy = if (isV2) v2rayLoading else loading
-            TextButton(onClick = if (isV2) onRefreshV2ray else onRefresh, enabled = !busy) {
-                if (busy) {
-                    CircularProgressIndicator(Modifier.size(16.dp), color = AstraGold, strokeWidth = 2.dp)
-                } else {
-                    Icon(Icons.Filled.Refresh, null, tint = AstraGold, modifier = Modifier.size(18.dp))
-                }
-                Spacer(Modifier.width(6.dp))
-                Text(if (busy) "در حال بروزرسانی…" else "بروزرسانی", color = AstraGold)
-            }
-        }
+        ScreenHeader("سرورها", Icons.Filled.Public)
 
         SectionSwitch(section) { section = it }
         Spacer(Modifier.height(8.dp))
@@ -69,6 +58,12 @@ fun ServersScreen(
             ModeSwitch(autoSelect, onAutoSelectChange)
             Spacer(Modifier.height(8.dp))
         }
+        RefreshButton(
+            label = if (isV2) "بروزرسانی لیست V2Ray" else "بروزرسانی لیست VPN Gate",
+            busy = if (isV2) v2rayLoading else loading,
+            onClick = if (isV2) onRefreshV2ray else onRefresh
+        )
+        Spacer(Modifier.height(8.dp))
 
         if (isV2) {
             V2raySection(v2rayServers, v2rayLoading, v2rayProgress, v2rayError, onRefreshV2ray)
@@ -267,6 +262,37 @@ private fun V2rayRow(cfg: V2rayConfig) {
                 Text("${cfg.pingMs} ms", color = AstraTextSecondary, style = MaterialTheme.typography.bodyMedium)
             }
             SignalBars(cfg.pingMs)
+        }
+    }
+}
+
+@Composable
+private fun RefreshButton(label: String, busy: Boolean, onClick: () -> Unit) {
+    GlassCard(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        selected = true,
+        onClick = if (busy) null else onClick,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+        contentPadding = PaddingValues(vertical = 12.dp, horizontal = 16.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (busy) {
+                CircularProgressIndicator(Modifier.size(18.dp), color = AstraGold, strokeWidth = 2.dp)
+            } else {
+                Icon(Icons.Filled.Refresh, null, tint = AstraGold, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (busy) "در حال بروزرسانی…" else label,
+                color = AstraGold,
+                style = MaterialTheme.typography.labelLarge
+            )
         }
     }
 }
