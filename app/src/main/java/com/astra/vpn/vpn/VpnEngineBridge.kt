@@ -45,7 +45,7 @@ class SstpEngine(private val context: Context) {
 
         val split = SplitTunnel.activePackages(context)
         setBooleanPrefValue(split.isNotEmpty(), OscPrefKey.ROUTE_DO_ENABLE_APP_BASED_RULE, prefs)
-        setStringPrefValue(kittoku.osc.LIST_TYPE_ALLOWED, OscPrefKey.ROUTE_APP_LIST_TYPE, prefs)
+        setStringPrefValue(kittoku.osc.preference.LIST_TYPE_ALLOWED, OscPrefKey.ROUTE_APP_LIST_TYPE, prefs)
         setSetPrefValue(split, OscPrefKey.ROUTE_SELECTED_APPS, prefs)
 
         AstraStatusHolder.set(AstraStatus.Connecting)
