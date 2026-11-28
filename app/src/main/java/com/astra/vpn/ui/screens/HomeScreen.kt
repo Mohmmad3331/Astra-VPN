@@ -36,10 +36,13 @@ import com.astra.vpn.ui.components.*
 import com.astra.vpn.ui.theme.*
 import com.astra.vpn.vpn.ConnectionState
 
+/** What the home card shows for the chosen server, whatever engine it belongs to. */
+data class SelectedInfo(val title: String, val flag: String?, val pingMs: Int, val detail: String)
+
 @Composable
 fun HomeScreen(
     connectionState: ConnectionState,
-    selectedServer: VpnServer?,
+    selected: SelectedInfo?,
     attemptInfo: String? = null,
     autoSelect: Boolean = true,
     onToggle: () -> Unit,
@@ -95,7 +98,7 @@ fun HomeScreen(
             }
 
             Spacer(Modifier.weight(1f))
-            ServerCard(selectedServer, autoSelect && !isConnected, onPickServer)
+            ServerCard(selected, autoSelect && !isConnected, onPickServer)
             Spacer(Modifier.height(12.dp))
             QuickConnectBanner(isConnected || isConnecting, onToggle)
             Spacer(Modifier.height(8.dp))
@@ -186,14 +189,14 @@ private fun PowerButton(isConnected: Boolean, isConnecting: Boolean, size: andro
 }
 
 @Composable
-private fun ServerCard(server: VpnServer?, showAuto: Boolean, onClick: () -> Unit) {
+private fun ServerCard(server: SelectedInfo?, showAuto: Boolean, onClick: () -> Unit) {
     GlassCard(Modifier.fillMaxWidth(), onClick = onClick) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            FlagCircle(if (showAuto) null else server?.flagEmoji)
+            FlagCircle(if (showAuto) null else server?.flag)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (showAuto) "انتخاب خودکار" else server?.countryLong ?: "در حال یافتن بهترین سرور…",
+                    if (showAuto) "انتخاب خودکار" else server?.title ?: "در حال یافتن بهترین سرور…",
                     color = AstraTextPrimary,
                     style = MaterialTheme.typography.titleMedium
                 )
@@ -209,7 +212,7 @@ private fun ServerCard(server: VpnServer?, showAuto: Boolean, onClick: () -> Uni
                         SignalBars(server.pingMs)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "${server.pingMs} ms · ${"%.1f".format(server.speedMbps)} Mbps",
+                            server.detail,
                             color = AstraTextSecondary,
                             style = MaterialTheme.typography.bodyMedium
                         )

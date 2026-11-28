@@ -37,6 +37,19 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     private val engine = SstpEngine(application.applicationContext)
+    private val xray = XrayEngine(application.applicationContext)
+
+    /** 0 = VPN Gate (SSTP), 1 = V2Ray (Xray). Set by whichever list the user last picked from. */
+    private val _source = MutableStateFlow(0)
+    val source: StateFlow<Int> = _source
+
+    private val _selectedV2ray = MutableStateFlow<com.astra.vpn.data.V2rayConfig?>(null)
+    val selectedV2ray: StateFlow<com.astra.vpn.data.V2rayConfig?> = _selectedV2ray
+
+    fun selectV2ray(cfg: com.astra.vpn.data.V2rayConfig) {
+        _selectedV2ray.value = cfg
+        _source.value = 1
+    }
 
     private val _permissionRequest = MutableStateFlow<Intent?>(null)
     val permissionRequest: StateFlow<Intent?> = _permissionRequest
@@ -140,6 +153,7 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
 
     fun selectServer(server: VpnServer) {
         _selectedServer.value = server
+        _source.value = 0
     }
 
     private var connectJob: Job? = null
@@ -154,10 +168,13 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
             connectJob = null
             _attemptInfo.value = null
             engine.stop()
+            xray.stop()
             _connectionState.value = ConnectionState.Disconnected
             return
         }
-        if (_selectedServer.value == null) return
+        val v2 = _source.value == 1
+        if (!v2 && _selectedServer.value == null) return
+        if (v2 && _selectedV2ray.value == null && _v2rayServers.value.isEmpty()) return
 
         engine.permissionIntent()?.let {
             _permissionRequest.value = it
@@ -165,6 +182,12 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
         }
 
         connectJob = viewModelScope.launch {
+            if (v2) connectV2ray() else connectVpnGate()
+        }
+    }
+
+    private suspend fun connectVpnGate() {
+        xray.stop()
             _connectionState.value = ConnectionState.Connecting
             val picked = _selectedServer.value!!
             val candidates = if (_autoSelect.value) {
@@ -201,7 +224,7 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
                         server.countryLong.ifBlank { server.hostName }, server.flagEmoji, System.currentTimeMillis()
                     )
                     watchConnection(server)
-                    return@launch
+                    return
                 }
                 engine.stop()
                 delay(1500)
@@ -210,7 +233,73 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
             _connectionState.value = ConnectionState.Error(
                 if (candidates.size > 1) "هیچ‌کدام از ${candidates.size} سرور اینترنت نداشتند. دوباره امتحان کن یا لیست را بروزرسانی کن." else "این سرور وصل نشد یا اینترنت نداشت. سرور دیگری انتخاب کن."
             )
+    }
+
+    private suspend fun connectV2ray() {
+        engine.stop()
+        _connectionState.value = ConnectionState.Connecting
+        val picked = _selectedV2ray.value
+        val candidates = if (_autoSelect.value) {
+            (listOfNotNull(picked) + _v2rayServers.value.filter { it.key != picked?.key }).take(MAX_ATTEMPTS)
+        } else {
+            listOfNotNull(picked)
         }
+        if (candidates.isEmpty()) {
+            _connectionState.value = ConnectionState.Error("اول یک سرور V2Ray انتخاب کن.")
+            return
+        }
+        for ((i, cfg) in candidates.withIndex()) {
+            _selectedV2ray.value = cfg
+            _attemptInfo.value = if (candidates.size > 1) "تلاش ${i + 1} از ${candidates.size} · ${cfg.displayName}" else cfg.displayName
+            val json = XrayConfigBuilder.build(cfg.link)
+            var ok = false
+            if (json != null) {
+                ok = try {
+                    xray.start(json)
+                    awaitXray()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    false
+                }
+            }
+            if (ok) {
+                _attemptInfo.value = null
+                _connectionState.value = ConnectionState.Connected(
+                    cfg.displayName, cfg.flagEmoji ?: "🌐", System.currentTimeMillis()
+                )
+                viewModelScope.launch {
+                    val st = xray.status.first { it is XrayStatus.Failed || it is XrayStatus.Idle }
+                    if (_connectionState.value is ConnectionState.Connected) {
+                        _connectionState.value = if (st is XrayStatus.Failed)
+                            ConnectionState.Error("اتصال قطع شد (${st.reason})")
+                        else ConnectionState.Disconnected
+                    }
+                }
+                return
+            }
+            xray.stop()
+            delay(1500)
+        }
+        _attemptInfo.value = null
+        _connectionState.value = ConnectionState.Error(
+            if (candidates.size > 1) "هیچ‌کدام از ${candidates.size} سرور V2Ray کار نکردند. لیست را بروزرسانی کن و دوباره امتحان کن."
+            else "این سرور V2Ray وصل نشد. سرور دیگری انتخاب کن."
+        )
+    }
+
+    private suspend fun awaitXray(): Boolean {
+        var waitedMs = 0L
+        while (waitedMs < 30_000L) {
+            when (xray.status.value) {
+                is XrayStatus.Connected -> return true
+                is XrayStatus.Failed -> return false
+                else -> {}
+            }
+            delay(300)
+            waitedMs += 300
+        }
+        return false
     }
 
     /** A relay can accept the tunnel yet pass no traffic; confirm real internet through it. */

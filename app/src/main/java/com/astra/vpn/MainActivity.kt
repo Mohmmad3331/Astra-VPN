@@ -60,6 +60,8 @@ private fun AstraNavHost(
     val serverLoadError by viewModel.serverLoadError.collectAsState()
     val selectedServer by viewModel.selectedServer.collectAsState()
     val autoSelect by viewModel.autoSelect.collectAsState()
+    val source by viewModel.source.collectAsState()
+    val selectedV2ray by viewModel.selectedV2ray.collectAsState()
     val v2rayServers by viewModel.v2rayServers.collectAsState()
     val v2rayLoading by viewModel.v2rayLoading.collectAsState()
     val v2rayProgress by viewModel.v2rayProgress.collectAsState()
@@ -89,7 +91,11 @@ private fun AstraNavHost(
             when (currentTab) {
                 AstraTab.HOME -> HomeScreen(
                     connectionState = connectionState,
-                    selectedServer = selectedServer,
+                    selected = if (source == 1) selectedV2ray?.let {
+                        com.astra.vpn.ui.screens.SelectedInfo(it.displayName, it.flagEmoji ?: "🌐", it.pingMs, "${it.protocol.uppercase()} · ${it.pingMs} ms")
+                    } else selectedServer?.let {
+                        com.astra.vpn.ui.screens.SelectedInfo(it.countryLong, it.flagEmoji, it.pingMs, "${it.pingMs} ms · ${"%.1f".format(it.speedMbps)} Mbps")
+                    },
                     attemptInfo = attemptInfo,
                     autoSelect = autoSelect,
                     onToggle = { viewModel.toggleConnection() },
@@ -97,7 +103,13 @@ private fun AstraNavHost(
                 )
                 AstraTab.SERVERS -> ServersScreen(
                     servers = servers,
-                    selectedServer = selectedServer,
+                    selectedServer = if (source == 0) selectedServer else null,
+                    selectedV2rayLink = selectedV2ray?.link,
+                    onSelectV2ray = {
+                        viewModel.setAutoSelect(false)
+                        viewModel.selectV2ray(it)
+                        currentTab = AstraTab.HOME
+                    },
                     loading = loading,
                     loadError = serverLoadError,
                     autoSelect = autoSelect,

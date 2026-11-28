@@ -41,7 +41,9 @@ fun ServersScreen(
     v2rayLoading: Boolean = false,
     v2rayProgress: String? = null,
     v2rayError: String? = null,
-    onRefreshV2ray: () -> Unit = {}
+    onRefreshV2ray: () -> Unit = {},
+    selectedV2rayLink: String? = null,
+    onSelectV2ray: (V2rayConfig) -> Unit = {}
 ) {
     var section by rememberSaveable { mutableStateOf(0) } // 0 = VPN Gate, 1 = V2Ray
     LaunchedEffect(section) {
@@ -54,10 +56,8 @@ fun ServersScreen(
 
         SectionSwitch(section) { section = it }
         Spacer(Modifier.height(8.dp))
-        if (!isV2) {
-            ModeSwitch(autoSelect, onAutoSelectChange)
-            Spacer(Modifier.height(8.dp))
-        }
+        ModeSwitch(autoSelect, onAutoSelectChange)
+        Spacer(Modifier.height(8.dp))
         RefreshButton(
             label = if (isV2) "بروزرسانی لیست V2Ray" else "بروزرسانی لیست VPN Gate",
             busy = if (isV2) v2rayLoading else loading,
@@ -66,7 +66,7 @@ fun ServersScreen(
         Spacer(Modifier.height(8.dp))
 
         if (isV2) {
-            V2raySection(v2rayServers, v2rayLoading, v2rayProgress, v2rayError, onRefreshV2ray)
+            V2raySection(v2rayServers, v2rayLoading, v2rayProgress, v2rayError, onRefreshV2ray, if (autoSelect) null else selectedV2rayLink, onSelectV2ray)
         } else if (loading && servers.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = AstraGold)
@@ -193,7 +193,9 @@ private fun V2raySection(
     loading: Boolean,
     progress: String?,
     error: String?,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    selectedLink: String?,
+    onSelect: (V2rayConfig) -> Unit
 ) {
     LazyColumn(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
@@ -205,7 +207,7 @@ private fun V2raySection(
                     Text("فقط سرورهای زنده", color = AstraTextPrimary, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "هر سرور قبل از نمایش پینگ می‌شود؛ سرورهایی که جواب ندهند در لیست نمی‌آیند. اتصال از طریق V2Ray هنوز در اپ فعال نشده و به‌زودی اضافه می‌شود.",
+                        "هر سرور قبل از نمایش پینگ می‌شود؛ سرورهایی که جواب ندهند در لیست نمی‌آیند. روی یک سرور بزن تا با موتور V2Ray داخل خود اپ وصل شوی.",
                         color = AstraTextSecondary,
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -235,14 +237,14 @@ private fun V2raySection(
                 }
             }
         }
-        items(servers, key = { it.link }) { cfg -> V2rayRow(cfg) }
+        items(servers, key = { it.link }) { cfg -> V2rayRow(cfg, cfg.link == selectedLink) { onSelect(cfg) } }
         item { Spacer(Modifier.height(16.dp)) }
     }
 }
 
 @Composable
-private fun V2rayRow(cfg: V2rayConfig) {
-    GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+private fun V2rayRow(cfg: V2rayConfig, isSelected: Boolean, onClick: () -> Unit) {
+    GlassCard(Modifier.fillMaxWidth(), selected = isSelected, onClick = onClick, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             FlagCircle(cfg.flagEmoji)
             Spacer(Modifier.width(12.dp))
@@ -262,6 +264,9 @@ private fun V2rayRow(cfg: V2rayConfig) {
                 Text("${cfg.pingMs} ms", color = AstraTextSecondary, style = MaterialTheme.typography.bodyMedium)
             }
             SignalBars(cfg.pingMs)
+            Spacer(Modifier.width(10.dp))
+            if (isSelected) Icon(Icons.Filled.CheckCircle, null, tint = AstraGold)
+            else Icon(Icons.Filled.ChevronLeft, null, tint = AstraGold.copy(alpha = 0.8f))
         }
     }
 }
