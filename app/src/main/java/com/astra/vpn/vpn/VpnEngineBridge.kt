@@ -39,6 +39,9 @@ class SstpEngine(private val context: Context) {
         setBooleanPrefValue(true, OscPrefKey.DNS_DO_USE_CUSTOM_SERVER, prefs)
         setStringPrefValue("8.8.8.8", OscPrefKey.DNS_CUSTOM_ADDRESS, prefs)
 
+        val ipv6 = context.getSharedPreferences("astra_prefs", Context.MODE_PRIVATE).getBoolean("ipv6_enabled", false)
+        setBooleanPrefValue(ipv6, OscPrefKey.PPP_IPv6_ENABLED, prefs)
+
         AstraStatusHolder.set(AstraStatus.Connecting)
         val intent = Intent(context, SstpVpnService::class.java).setAction("kittoku.osc.connect")
         context.startForegroundService(intent)

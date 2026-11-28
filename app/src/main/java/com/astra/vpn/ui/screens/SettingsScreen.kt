@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -36,6 +37,8 @@ fun SettingsScreen(
     splitTunnelOnlySelected: Boolean,
     onSplitTunnelToggle: (Boolean) -> Unit,
     onManageApps: () -> Unit,
+    ipv6Enabled: Boolean = false,
+    onIpv6Change: (Boolean) -> Unit = {},
     onBack: (() -> Unit)? = null
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -69,6 +72,31 @@ fun SettingsScreen(
                     Switch(
                         checked = splitTunnelOnlySelected,
                         onCheckedChange = onSplitTunnelToggle,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = AstraBlack,
+                            checkedTrackColor = AstraGold,
+                            uncheckedThumbColor = AstraTextSecondary,
+                            uncheckedTrackColor = Color_TrackOff
+                        )
+                    )
+                }
+            }
+
+            GlassCard(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    GoldBadge(Icons.Filled.Public)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("IPv6", color = AstraTextPrimary, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "ترافیک IPv6 هم از تونل رد شود. اگر اتصال مشکل داشت خاموشش کن. از اتصال بعدی اعمال می‌شود.",
+                            color = AstraTextSecondary,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    Switch(
+                        checked = ipv6Enabled,
+                        onCheckedChange = onIpv6Change,
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = AstraBlack,
                             checkedTrackColor = AstraGold,

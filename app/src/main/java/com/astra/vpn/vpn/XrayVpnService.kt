@@ -87,6 +87,12 @@ class XrayVpnService : VpnService() {
                 .addRoute("0.0.0.0", 0)
                 .addDnsServer("8.8.8.8")
                 .addDnsServer("1.1.1.1")
+            val ipv6 = getSharedPreferences("astra_prefs", Context.MODE_PRIVATE).getBoolean("ipv6_enabled", false)
+            if (ipv6) {
+                builder.addAddress("fd00:14::1", 126)
+                    .addRoute("::", 0)
+                    .addDnsServer("2001:4860:4860::8888")
+            }
             // The core's own sockets must not loop back into the tunnel.
             builder.addDisallowedApplication(packageName)
             val iface = builder.establish() ?: error("مجوز VPN داده نشده")

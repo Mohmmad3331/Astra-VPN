@@ -61,6 +61,7 @@ private fun AstraNavHost(
     val selectedServer by viewModel.selectedServer.collectAsState()
     val autoSelect by viewModel.autoSelect.collectAsState()
     val source by viewModel.source.collectAsState()
+    val ipv6Enabled by viewModel.ipv6Enabled.collectAsState()
     val selectedV2ray by viewModel.selectedV2ray.collectAsState()
     val v2rayServers by viewModel.v2rayServers.collectAsState()
     val v2rayLoading by viewModel.v2rayLoading.collectAsState()
@@ -137,6 +138,8 @@ private fun AstraNavHost(
                     splitTunnelOnlySelected = splitTunnelOnlySelected,
                     onSplitTunnelToggle = { splitTunnelOnlySelected = it },
                     onManageApps = { /* TODO: app picker */ },
+                    ipv6Enabled = ipv6Enabled,
+                    onIpv6Change = { viewModel.setIpv6Enabled(it) },
                     onBack = { currentTab = AstraTab.HOME }
                 )
             }

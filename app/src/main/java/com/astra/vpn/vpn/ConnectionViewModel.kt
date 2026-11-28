@@ -111,6 +111,15 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    private val _ipv6Enabled = MutableStateFlow(prefs.getBoolean("ipv6_enabled", false))
+    val ipv6Enabled: StateFlow<Boolean> = _ipv6Enabled
+
+    /** Applies from the next connection. */
+    fun setIpv6Enabled(value: Boolean) {
+        _ipv6Enabled.value = value
+        prefs.edit().putBoolean("ipv6_enabled", value).apply()
+    }
+
     private val _autoSelect = MutableStateFlow(prefs.getBoolean("auto_select", true))
     val autoSelect: StateFlow<Boolean> = _autoSelect
 
