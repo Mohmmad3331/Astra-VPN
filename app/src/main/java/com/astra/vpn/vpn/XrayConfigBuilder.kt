@@ -8,7 +8,8 @@ import java.util.Base64
 /** Turns a vless/vmess/trojan/ss share link into a full Xray config with a TUN inbound. */
 object XrayConfigBuilder {
 
-    fun build(link: String): String? = try {
+    fun build(link: String): String? {
+        return try {
         val outbound = buildOutbound(link.trim()) ?: return null
         JSONObject().apply {
             put("log", JSONObject().put("loglevel", "warning"))
@@ -34,6 +35,7 @@ object XrayConfigBuilder {
         }.toString()
     } catch (e: Exception) {
         null
+    }
     }
 
     private fun query(l: String): Map<String, String> {
