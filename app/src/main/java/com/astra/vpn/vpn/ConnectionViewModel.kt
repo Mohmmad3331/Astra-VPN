@@ -120,13 +120,16 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             _loading.value = true
             _serverLoadError.value = null
-            repo.fetchServers(_mirrorHost.value).onSuccess { list ->
+            repo.fetchServers(_mirrorHost.value).onSuccess { fetched ->
+                // Keep only relays whose port answers from this device.
+                val list = v2rayRepo.probeVpnGate(fetched)
+                    .sortedWith(compareBy({ it.filterResistanceRank }, { it.pingMs }))
                 _servers.value = list
                 if (_selectedServer.value == null) {
                     _selectedServer.value = list.firstOrNull()
                 }
                 if (list.isEmpty()) {
-                    _serverLoadError.value = "لیست سرور خالی برگشت. دوباره تلاش کن."
+                    _serverLoadError.value = "هیچ سروری جواب پینگ نداد. دوباره تلاش کن یا آدرس آینه را عوض کن."
                 }
             }.onFailure {
                 _serverLoadError.value = "دریافت لیست سرورها ناموفق بود: ${it.message ?: it::class.simpleName}"

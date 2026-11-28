@@ -88,6 +88,26 @@ class V2rayRepository {
         }
     }
 
+    /** Same live-only filter for VPN Gate relays; ping is re-measured from this device. */
+    suspend fun probeVpnGate(servers: List<VpnServer>): List<VpnServer> {
+        val pool = Executors.newFixedThreadPool(PARALLEL)
+        val dispatcher = pool.asCoroutineDispatcher()
+        try {
+            return coroutineScope {
+                servers.take(MAX_VPNGATE_PROBES).map { sv ->
+                    async(dispatcher) {
+                        val port = sv.transport?.takeIf { it.first == "tcp" }?.second ?: 443
+                        val ping = tcpPing(sv.ip, port)
+                        if (ping >= 0) sv.copy(pingMs = ping) else null
+                    }
+                }.awaitAll()
+            }.filterNotNull()
+        } finally {
+            dispatcher.close()
+            pool.shutdown()
+        }
+    }
+
     private fun tcpPing(host: String, port: Int): Int {
         return try {
             Socket().use { s ->
@@ -102,6 +122,7 @@ class V2rayRepository {
 
     companion object {
         const val MAX_PROBES = 700
+        const val MAX_VPNGATE_PROBES = 400
         const val MAX_SHOWN = 120
         const val PARALLEL = 48
         const val CONNECT_TIMEOUT_MS = 2500
