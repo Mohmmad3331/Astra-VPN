@@ -60,6 +60,10 @@ private fun AstraNavHost(
     val serverLoadError by viewModel.serverLoadError.collectAsState()
     val selectedServer by viewModel.selectedServer.collectAsState()
     val autoSelect by viewModel.autoSelect.collectAsState()
+    val v2rayServers by viewModel.v2rayServers.collectAsState()
+    val v2rayLoading by viewModel.v2rayLoading.collectAsState()
+    val v2rayProgress by viewModel.v2rayProgress.collectAsState()
+    val v2rayError by viewModel.v2rayError.collectAsState()
     val attemptInfo by viewModel.attemptInfo.collectAsState()
     val savedMirror by viewModel.mirrorHost.collectAsState()
     var mirrorDraft by remember(savedMirror) { mutableStateOf(savedMirror) }
@@ -98,6 +102,11 @@ private fun AstraNavHost(
                     loadError = serverLoadError,
                     autoSelect = autoSelect,
                     onAutoSelectChange = { viewModel.setAutoSelect(it) },
+                    v2rayServers = v2rayServers,
+                    v2rayLoading = v2rayLoading,
+                    v2rayProgress = v2rayProgress,
+                    v2rayError = v2rayError,
+                    onRefreshV2ray = { viewModel.refreshV2ray() },
                     onRefresh = { viewModel.refreshServers() },
                     onSelect = {
                         viewModel.setAutoSelect(false)

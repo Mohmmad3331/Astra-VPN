@@ -63,6 +63,41 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
     private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     val connectionState: StateFlow<ConnectionState> = _connectionState
 
+    private val v2rayRepo = com.astra.vpn.data.V2rayRepository()
+    private val _v2rayServers = MutableStateFlow<List<com.astra.vpn.data.V2rayConfig>>(emptyList())
+    val v2rayServers: StateFlow<List<com.astra.vpn.data.V2rayConfig>> = _v2rayServers
+    private val _v2rayLoading = MutableStateFlow(false)
+    val v2rayLoading: StateFlow<Boolean> = _v2rayLoading
+    private val _v2rayProgress = MutableStateFlow<String?>(null)
+    val v2rayProgress: StateFlow<String?> = _v2rayProgress
+    private val _v2rayError = MutableStateFlow<String?>(null)
+    val v2rayError: StateFlow<String?> = _v2rayError
+
+    /** Download the public lists, ping every candidate, keep only the live ones. */
+    fun refreshV2ray() {
+        if (_v2rayLoading.value) return
+        viewModelScope.launch {
+            _v2rayLoading.value = true
+            _v2rayError.value = null
+            _v2rayProgress.value = "در حال دریافت لیست…"
+            v2rayRepo.fetchCandidates().onSuccess { candidates ->
+                var lastShown = 0
+                val live = v2rayRepo.probe(candidates) { done, total ->
+                    if (done - lastShown >= 10 || done == total) {
+                        lastShown = done
+                        _v2rayProgress.value = "بررسی پینگ: $done از $total"
+                    }
+                }
+                _v2rayServers.value = live
+                if (live.isEmpty()) _v2rayError.value = "هیچ سروری جواب پینگ نداد. دوباره امتحان کن."
+            }.onFailure {
+                _v2rayError.value = it.message ?: "خطا در دریافت لیست"
+            }
+            _v2rayProgress.value = null
+            _v2rayLoading.value = false
+        }
+    }
+
     private val _autoSelect = MutableStateFlow(prefs.getBoolean("auto_select", true))
     val autoSelect: StateFlow<Boolean> = _autoSelect
 

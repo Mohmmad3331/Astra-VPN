@@ -13,6 +13,12 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.astra.vpn.data.V2rayConfig
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -30,25 +36,43 @@ fun ServersScreen(
     autoSelect: Boolean,
     onAutoSelectChange: (Boolean) -> Unit,
     onRefresh: () -> Unit,
-    onSelect: (VpnServer) -> Unit
+    onSelect: (VpnServer) -> Unit,
+    v2rayServers: List<V2rayConfig> = emptyList(),
+    v2rayLoading: Boolean = false,
+    v2rayProgress: String? = null,
+    v2rayError: String? = null,
+    onRefreshV2ray: () -> Unit = {}
 ) {
+    var section by rememberSaveable { mutableStateOf(0) } // 0 = VPN Gate, 1 = V2Ray
+    LaunchedEffect(section) {
+        if (section == 1 && v2rayServers.isEmpty() && !v2rayLoading) onRefreshV2ray()
+    }
+    val isV2 = section == 1
+
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("سرورها", Icons.Filled.Public) {
-            TextButton(onClick = onRefresh, enabled = !loading) {
-                if (loading) {
+            val busy = if (isV2) v2rayLoading else loading
+            TextButton(onClick = if (isV2) onRefreshV2ray else onRefresh, enabled = !busy) {
+                if (busy) {
                     CircularProgressIndicator(Modifier.size(16.dp), color = AstraGold, strokeWidth = 2.dp)
                 } else {
                     Icon(Icons.Filled.Refresh, null, tint = AstraGold, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.width(6.dp))
-                Text(if (loading) "در حال بروزرسانی…" else "بروزرسانی", color = AstraGold)
+                Text(if (busy) "در حال بروزرسانی…" else "بروزرسانی", color = AstraGold)
             }
         }
 
-        ModeSwitch(autoSelect, onAutoSelectChange)
+        SectionSwitch(section) { section = it }
         Spacer(Modifier.height(8.dp))
+        if (!isV2) {
+            ModeSwitch(autoSelect, onAutoSelectChange)
+            Spacer(Modifier.height(8.dp))
+        }
 
-        if (loading && servers.isEmpty()) {
+        if (isV2) {
+            V2raySection(v2rayServers, v2rayLoading, v2rayProgress, v2rayError, onRefreshV2ray)
+        } else if (loading && servers.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = AstraGold)
             }
@@ -149,5 +173,100 @@ private fun ModeOption(label: String, selected: Boolean, modifier: Modifier, onC
             color = if (selected) AstraGold else AstraTextSecondary,
             style = MaterialTheme.typography.labelLarge
         )
+    }
+}
+
+@Composable
+private fun SectionSwitch(section: Int, onChange: (Int) -> Unit) {
+    GlassCard(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(4.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ModeOption("VPN Gate", section == 0, Modifier.weight(1f)) { onChange(0) }
+            ModeOption("V2Ray", section == 1, Modifier.weight(1f)) { onChange(1) }
+        }
+    }
+}
+
+@Composable
+private fun V2raySection(
+    servers: List<V2rayConfig>,
+    loading: Boolean,
+    progress: String?,
+    error: String?,
+    onRefresh: () -> Unit
+) {
+    LazyColumn(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            GlassCard(Modifier.fillMaxWidth(), selected = true) {
+                Column {
+                    Text("فقط سرورهای زنده", color = AstraTextPrimary, style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "هر سرور قبل از نمایش پینگ می‌شود؛ سرورهایی که جواب ندهند در لیست نمی‌آیند. اتصال از طریق V2Ray هنوز در اپ فعال نشده و به‌زودی اضافه می‌شود.",
+                        color = AstraTextSecondary,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+        }
+        if (loading) {
+            item {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(Modifier.size(18.dp), color = AstraGold, strokeWidth = 2.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text(progress ?: "…", color = AstraTextSecondary)
+                }
+            }
+        }
+        if (error != null && servers.isEmpty() && !loading) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(error, color = AstraRed, textAlign = TextAlign.Center)
+                    TextButton(onClick = onRefresh) { Text("تلاش دوباره", color = AstraGold) }
+                }
+            }
+        }
+        items(servers, key = { it.link }) { cfg -> V2rayRow(cfg) }
+        item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+@Composable
+private fun V2rayRow(cfg: V2rayConfig) {
+    GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            FlagCircle(cfg.flagEmoji)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    cfg.displayName,
+                    color = AstraTextPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1
+                )
+                Text(
+                    "${cfg.protocol.uppercase()} · ${cfg.host}:${cfg.port}",
+                    color = AstraTextSecondary,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1
+                )
+                Text("${cfg.pingMs} ms", color = AstraTextSecondary, style = MaterialTheme.typography.bodyMedium)
+            }
+            SignalBars(cfg.pingMs)
+        }
     }
 }
