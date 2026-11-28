@@ -8,6 +8,7 @@ import com.astra.vpn.data.VpnGateRepository
 import com.astra.vpn.data.VpnServer
 import kittoku.osc.AstraStatus
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -157,7 +158,7 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
                             it.activityInfo.packageName,
                             it.loadLabel(pm).toString(),
                             try {
-                                androidx.core.graphics.drawable.toBitmap(it.loadIcon(pm), 96, 96).asImageBitmap()
+                                it.loadIcon(pm).toBitmap(96, 96).asImageBitmap()
                             } catch (e: Throwable) {
                                 null
                             }
