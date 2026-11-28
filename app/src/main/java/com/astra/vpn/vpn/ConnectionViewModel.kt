@@ -7,7 +7,12 @@ import androidx.lifecycle.viewModelScope
 import com.astra.vpn.data.VpnGateRepository
 import com.astra.vpn.data.VpnServer
 import kittoku.osc.AstraStatus
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -147,7 +152,12 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
                 } catch (e: Throwable) {
                     false
                 }
+                var working = ok
                 if (ok) {
+                    _attemptInfo.value = "بررسی اینترنت · ${server.countryLong}"
+                    working = internetWorks()
+                }
+                if (working) {
                     _attemptInfo.value = null
                     _connectionState.value = ConnectionState.Connected(
                         server.countryLong.ifBlank { server.hostName }, server.flagEmoji, System.currentTimeMillis()
@@ -160,8 +170,28 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
             }
             _attemptInfo.value = null
             _connectionState.value = ConnectionState.Error(
-                "هیچ‌کدام از ${candidates.size} سرور جواب ندادند. دوباره امتحان کن یا لیست را بروزرسانی کن."
+                if (candidates.size > 1) "هیچ‌کدام از ${candidates.size} سرور اینترنت نداشتند. دوباره امتحان کن یا لیست را بروزرسانی کن." else "این سرور وصل نشد یا اینترنت نداشت. سرور دیگری انتخاب کن."
             )
+        }
+    }
+
+    /** A relay can accept the tunnel yet pass no traffic; confirm real internet through it. */
+    private suspend fun internetWorks(): Boolean = withContext(Dispatchers.IO) {
+        val client = OkHttpClient.Builder()
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(6, TimeUnit.SECONDS)
+            .callTimeout(8, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .build()
+        listOf(
+            "http://connectivitycheck.gstatic.com/generate_204",
+            "http://cp.cloudflare.com/generate_204"
+        ).any { url ->
+            try {
+                client.newCall(Request.Builder().url(url).build()).execute().use { it.code == 204 }
+            } catch (e: Exception) {
+                false
+            }
         }
     }
 

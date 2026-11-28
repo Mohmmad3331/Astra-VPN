@@ -34,6 +34,10 @@ class SstpEngine(private val context: Context) {
         setBooleanPrefValue(false, OscPrefKey.SSL_DO_VERIFY, prefs)
         setBooleanPrefValue(false, OscPrefKey.RECONNECTION_ENABLED, prefs)
         setBooleanPrefValue(true, OscPrefKey.ROUTE_DO_ADD_DEFAULT_ROUTE, prefs)
+        // Some relays push no (or a broken) DNS: always add a resolver of our own
+        // alongside the one the server proposes.
+        setBooleanPrefValue(true, OscPrefKey.DNS_DO_USE_CUSTOM_SERVER, prefs)
+        setStringPrefValue("8.8.8.8", OscPrefKey.DNS_CUSTOM_ADDRESS, prefs)
 
         AstraStatusHolder.set(AstraStatus.Connecting)
         val intent = Intent(context, SstpVpnService::class.java).setAction("kittoku.osc.connect")
