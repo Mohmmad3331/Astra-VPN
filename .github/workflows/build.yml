@@ -24,6 +24,17 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Fetch Xray core (libv2ray.aar)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p app/libs /tmp/xray
+          gh release download -R 2dust/AndroidLibXrayLite -p '*.aar' -D /tmp/xray --clobber
+          ls -la /tmp/xray
+          if [ -f /tmp/xray/libv2ray.aar ]; then f=/tmp/xray/libv2ray.aar; else f=$(ls /tmp/xray/*.aar | head -1); fi
+          cp "$f" app/libs/libv2ray.aar
+          ls -la app/libs
+
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
 
